@@ -18,8 +18,11 @@ Click **Upload dataset (.xlsx)** on the website. The workbook (same 5 sheets as 
 Monthly_Inventory with ≥ 24 months, Procurement_Transactions, Latest_Stock_Snapshot) is processed **entirely in the
 browser**: `web/worker.js` loads Python via [Pyodide](https://pyodide.org) and runs the same `engine/pipeline.py`,
 `forecast.py` and `planner.py` in 1–4 parallel web workers. The dashboard switches to the uploaded results,
-**Download results (Excel)** exports the plan, and **Assistant brief** produces a file to attach in the Dify chat so the
-assistant can answer about the uploaded data. Nothing is sent to a server.
+**Download results (Excel)** exports the plan, and **Assistant brief** produces a file for the
+**Uploaded Data Assistant** (second Dify app, https://udify.app/chat/zGbXoX5X9ojlvVKu). While an uploaded dataset is shown,
+the website's chat bubble switches to that assistant: attach the brief with the paperclip and ask. The chatflow
+(`dify/uploaded_data_assistant.yml`, importable via Dify → Import DSL) reads the file with a Document Extractor, keeps it
+in a conversation variable for follow-up questions, and answers only from it. Nothing is sent to a server.
 
 ## Update the built-in data
 Replace the Excel file in `data/` (same sheet layout) and commit; the site and API refresh in ~4 minutes.

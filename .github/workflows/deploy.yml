@@ -30,6 +30,7 @@ jobs:
       - name: Build website + static JSON API
         env:
           DIFY_TOKEN: ${{ vars.DIFY_TOKEN || 'MzsSVaVzmViut1jN' }}
+          DIFY_UPLOAD_TOKEN: ${{ vars.DIFY_UPLOAD_TOKEN || 'zGbXoX5X9ojlvVKu' }}
           DIFY_BASE: ${{ vars.DIFY_BASE || 'https://udify.app' }}
         run: |
           OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"

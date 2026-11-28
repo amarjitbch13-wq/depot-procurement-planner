@@ -220,7 +220,6 @@ function setupOnce(){
   document.getElementById("resetBtn").onclick = async ()=>{ try{localStorage.removeItem(LS_KEY);}catch(e){} XLSX_OUT=null; SOURCE={kind:"sample", name:"Built-in synthetic dataset"}; DATA = await loadSample(); init(); };
   document.getElementById("dlXlsx").onclick = downloadResults;
   document.getElementById("dlBrief").onclick = downloadBrief;
-  setupChat();
 }
 
 function setOptions(id, first, opts){
@@ -234,6 +233,7 @@ function init(){
   document.getElementById("dsBadge").textContent = SOURCE.kind==="upload" ? "Uploaded dataset" : "Sample dataset";
   document.getElementById("resetBtn").style.display = SOURCE.kind==="upload" ? "" : "none";
   document.getElementById("briefNote").style.display = SOURCE.kind==="upload" ? "" : "none";
+  setupChat();
   const k = DATA.kpis;
   document.getElementById("planDate").textContent = "Plan date " + k.plan_date + " · history " + k.history;
   const sc = k.status_counts, urgent = (sc["STOCKOUT NOW"]||0)+(sc["STOCKOUT ≤30 DAYS"]||0);
@@ -386,7 +386,7 @@ async function runUpload(file){
   const workers = Array.from({length:n}, ()=>new Worker("worker.js"));
   try {
     if(!/\.xlsx$/i.test(file.name)) throw new Error("Please upload an .xlsx Excel workbook.");
-    prog(3, `Loading the Python engine in your browser (${n} parallel worker${n>1?"s":""}; first run downloads ~40 MB)…`);
+    prog(3, `Loading the Python engine in your browser (${n} parallel worker${n>1?"s":""}; first run downloads ~40 MB). Keep this tab open and in front…`);
     let ready = 0;
     await Promise.all(workers.map((w,i)=>callWorker(w, {type:"init", role: i===0?"main":"forecast", base}).then(()=>{ ready++; prog(3+ready/n*17); })));
     prog(22, `Reading ${file.name}…`);
@@ -466,14 +466,27 @@ function downloadBrief(){
   saveBlob(new Blob([L.join("\n")], {type:"text/markdown"}), `${stem()}_assistant_brief.md`);
 }
 
+let CHAT_TOKEN = null;
 function setupChat(){
-  const c = window.APP_CONFIG||{};
-  if(!c.difyToken){ document.getElementById("chatNote").innerHTML += " <em>(Assistant not connected yet.)</em>"; return; }
-  const base = c.difyBase || "https://udify.app";
-  document.getElementById("chatNote").innerHTML += ` Or <a href="${base}/chat/${c.difyToken}" target="_blank" rel="noopener">open the assistant full-screen</a>.`;
-  window.difyChatbotConfig = { token: c.difyToken, baseUrl: base };
-  const sc = document.createElement("script"); sc.src = (c.difyBase||"https://udify.app") + "/embed.min.js"; sc.id = c.difyToken; sc.defer = true; document.body.appendChild(sc);
-  const st2 = document.createElement("style"); st2.textContent = "#dify-chatbot-bubble-button{background-color:#1b64be!important}#dify-chatbot-bubble-window{width:26rem!important;height:40rem!important}"; document.head.appendChild(st2);
+  const c = window.APP_CONFIG||{}, base = c.difyBase || "https://udify.app";
+  const upload = SOURCE.kind==="upload" && c.difyUploadToken;
+  const token = upload ? c.difyUploadToken : c.difyToken;
+  const note = document.getElementById("chatNote"), bn = document.getElementById("briefNote");
+  if(!token){ note.innerHTML = "Assistant not connected yet."; return; }
+  if(upload){
+    note.innerHTML = `You are viewing <b>your uploaded dataset</b>, so the chat bubble now opens the <b>Uploaded Data Assistant</b>.`;
+    bn.innerHTML = `<b>How to ask about your data:</b> 1) click <b>Assistant brief</b> above to download the brief file; 2) open the chat bubble (bottom-right) or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the Uploaded Data Assistant full-screen</a>; 3) attach the brief with the paperclip and ask, e.g. “Which critical items are stocked out now?”. Follow-up questions don't need the file again.`;
+  } else {
+    note.innerHTML = `Ask questions in plain language, e.g. “Which critical items at Northern Depot will stock out this month?” or “What should Western Depot order in December?”. Use the chat bubble at the bottom-right, or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the assistant full-screen</a>.`;
+  }
+  if(token === CHAT_TOKEN) return;
+  // (re)load the Dify chat bubble for the right assistant
+  ["dify-chatbot-bubble-button","dify-chatbot-bubble-window"].forEach(id=>{ const el=document.getElementById(id); if(el) el.remove(); });
+  if(CHAT_TOKEN){ const old=document.getElementById(CHAT_TOKEN); if(old) old.remove(); }
+  CHAT_TOKEN = token;
+  window.difyChatbotConfig = { token, baseUrl: base };
+  const sc = document.createElement("script"); sc.src = base + "/embed.min.js?t=" + token; sc.id = token; sc.defer = true; document.body.appendChild(sc);
+  if(!document.getElementById("dify-style")){ const st2 = document.createElement("style"); st2.id="dify-style"; st2.textContent = "#dify-chatbot-bubble-button{background-color:#1b64be!important}#dify-chatbot-bubble-window{width:26rem!important;height:40rem!important}"; document.head.appendChild(st2); }
 }
 </script>
 </body>

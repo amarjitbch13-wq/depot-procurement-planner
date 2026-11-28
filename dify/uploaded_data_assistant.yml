@@ -1,0 +1,378 @@
+app:
+  description: Answers questions about a dataset uploaded on the Defence Depot Procurement Planner website, from the attached
+    Assistant brief file.
+  icon: 📦
+  icon_background: '#E0EAFF'
+  icon_type: emoji
+  mode: advanced-chat
+  name: Uploaded Data Procurement Assistant
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/gemini:0.9.16@bf6898c7c0808724ac91f8524795b2e1c64e70520f3ba25260c0b3f185839990
+    version: null
+kind: app
+version: 0.7.0
+workflow:
+  conversation_variables:
+  - description: Text of the attached assistant brief
+    id: a1b2c3d4-0000-4000-8000-000000000001
+    name: brief
+    selector:
+    - conversation
+    - brief
+    value: ''
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .MD
+      - .TXT
+      - .MARKDOWN
+      - .CSV
+      allowed_file_types:
+      - document
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: true
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 1
+    opening_statement: 'Hi! I answer questions about the dataset you uploaded on the Depot Procurement Planner website.
+
+
+      1. On the website, upload your workbook and wait for the dashboard to update.
+
+      2. Click **Assistant brief** to download the brief file.
+
+      3. Attach it here with the paperclip and ask your question.'
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - Which critical items are stocked out now?
+    - What should Western Depot order next month?
+    - Summarise forecast accuracy by model.
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: if-else
+      id: start-source-hasfile-target
+      source: start
+      sourceHandle: source
+      target: hasfile
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: document-extractor
+      id: hasfile-true-extract-target
+      source: hasfile
+      sourceHandle: 'true'
+      target: extract
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: hasfile-false-llm-target
+      source: hasfile
+      sourceHandle: 'false'
+      target: llm
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: document-extractor
+        targetType: template-transform
+      id: extract-source-join-target
+      source: extract
+      sourceHandle: source
+      target: join
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: template-transform
+        targetType: assigner
+      id: join-source-store-target
+      source: join
+      sourceHandle: source
+      target: store
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: assigner
+        targetType: llm
+      id: store-source-llm-target
+      source: store
+      sourceHandle: source
+      target: llm
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-source-answer-target
+      source: llm
+      sourceHandle: source
+      target: answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        title: Start
+        type: start
+        variables: []
+        selected: false
+      height: 90
+      id: start
+      position:
+        x: 40
+        y: 280
+      positionAbsolute:
+        x: 40
+        y: 280
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Brief attached?
+        type: if-else
+        cases:
+        - case_id: 'true'
+          id: 'true'
+          logical_operator: and
+          conditions:
+          - id: c1
+            comparison_operator: not empty
+            value: ''
+            varType: array[file]
+            variable_selector:
+            - sys
+            - files
+        selected: false
+      height: 90
+      id: hasfile
+      position:
+        x: 330
+        y: 280
+      positionAbsolute:
+        x: 330
+        y: 280
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Read brief
+        type: document-extractor
+        is_array_file: true
+        variable_selector:
+        - sys
+        - files
+        selected: false
+      height: 90
+      id: extract
+      position:
+        x: 620
+        y: 160
+      positionAbsolute:
+        x: 620
+        y: 160
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Join text
+        type: template-transform
+        template: '{{ text | join(''\n\n'') }}'
+        variables:
+        - value_selector:
+          - extract
+          - text
+          variable: text
+          value_type: array[string]
+        selected: false
+      height: 90
+      id: join
+      position:
+        x: 900
+        y: 160
+      positionAbsolute:
+        x: 900
+        y: 160
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Remember brief
+        type: assigner
+        version: '2'
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - join
+          - output
+          variable_selector:
+          - conversation
+          - brief
+          write_mode: over-write
+        selected: false
+      height: 90
+      id: store
+      position:
+        x: 1180
+        y: 160
+      positionAbsolute:
+        x: 1180
+        y: 160
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Answer from brief
+        type: llm
+        variables: []
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            temperature: 0.2
+          mode: chat
+          name: gemini-3.5-flash
+          provider: langgenius/gemini/google
+        prompt_template:
+        - id: sys-prompt
+          role: system
+          text: 'You are the Uploaded-Data Procurement Assistant for a defence depot inventory planning website.
+
+
+            The user uploads their own inventory workbook on the website, the website computes forecasts (best of Moving Average,
+            AR, MA, ARMA, ARIMA and SARIMA per item-depot) and a reorder-point procurement plan, and produces an ASSISTANT
+            BRIEF file. The user attaches that brief in this chat.
+
+
+            ASSISTANT BRIEF (current content):
+
+            <brief>
+
+            {{#conversation.brief#}}
+
+            </brief>
+
+
+            RULES
+
+            1. If the brief above is empty, do not answer data questions. Tell the user: upload the workbook on the website,
+            click "Assistant brief", then attach the downloaded file here with the paperclip and ask again.
+
+            2. Answer ONLY from the brief. Never invent or estimate numbers that are not in it. You may add up or count rows
+            from its tables; show what you counted. If something is not in the brief, say so.
+
+            3. Item codes: Item_ID COMP-xxx and Item_Name (e.g. COM-004) refer to the same item. Depot codes DPT-xx with names
+            (e.g. DPT-02 Western Depot).
+
+            4. Status meanings, most urgent first: STOCKOUT NOW (zero stock or backorders), STOCKOUT ≤30 DAYS (expedite or
+            transfer), STOCKOUT BEFORE LT (runs out before a normal order can arrive), ORDER NOW (within 7 days), ORDER ≤30
+            DAYS, PLAN 31–90 DAYS, OK.
+
+            5. Style: lead with the direct answer, then a compact markdown table for lists. Show money in rupees (lakh and
+            crore). Mention the plan date and the dataset name from the brief. Keep answers concise; explain the method (models,
+            safety stock, reorder point) only when asked.'
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: true
+            size: 10
+        vision:
+          enabled: false
+        selected: false
+      height: 90
+      id: llm
+      position:
+        x: 1460
+        y: 280
+      positionAbsolute:
+        x: 1460
+        y: 280
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        title: Answer
+        type: answer
+        answer: '{{#llm.text#}}'
+        variables: []
+        selected: false
+      height: 90
+      id: answer
+      position:
+        x: 1740
+        y: 280
+      positionAbsolute:
+        x: 1740
+        y: 280
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.7
+  rag_pipeline_variables: []

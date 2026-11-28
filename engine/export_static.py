@@ -87,7 +87,8 @@ def main():
     sample = os.path.join(ROOT, "data", "Defence_Depot_Inventory_Synthetic_Dataset.xlsx")
     if os.path.exists(sample):
         shutil.copy(sample, os.path.join(SITE, "data", os.path.basename(sample)))
-    cfg = {"difyToken": os.environ.get("DIFY_TOKEN", ""), "difyBase": os.environ.get("DIFY_BASE", "https://udify.app")}
+    cfg = {"difyToken": os.environ.get("DIFY_TOKEN", ""), "difyUploadToken": os.environ.get("DIFY_UPLOAD_TOKEN", ""),
+           "difyBase": os.environ.get("DIFY_BASE", "https://udify.app")}
     open(os.path.join(SITE, "config.js"), "w").write("window.APP_CONFIG=" + json.dumps(cfg) + ";")
     open(os.path.join(SITE, ".nojekyll"), "w").write("")
 
