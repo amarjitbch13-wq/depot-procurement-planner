@@ -201,6 +201,7 @@ async function loadSample(){
   return SAMPLE;
 }
 (async function start(){
+  await null;  // let the rest of the script (helpers, CHAT_TOKEN, ...) finish loading first
   setupOnce();
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch(e) {}
