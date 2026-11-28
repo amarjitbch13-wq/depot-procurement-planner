@@ -74,6 +74,19 @@ a{color:var(--accent)}
 .tabs{display:flex;gap:6px;margin-bottom:10px}
 .tabs button{font:inherit;font-size:12.5px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:5px 10px;cursor:pointer}
 .tabs button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.ds{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ds .who{font-size:13px}
+.ds .who b{font-weight:650}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.prog{margin-top:12px;display:none}
+.prog .bar{height:8px;background:var(--grid);border-radius:4px;overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:0 4px 4px 0;transition:width .3s}
+.prog .msg{font-size:12.5px;color:var(--text-secondary);margin-top:6px;display:flex;justify-content:space-between;gap:10px}
+.err{display:none;margin-top:10px;padding:9px 12px;border-radius:8px;border:1px solid var(--critical);color:var(--text-primary);font-size:13px}
+.hint{font-size:12px;color:var(--text-secondary);margin-top:8px}
 </style>
 <script src="config.js"></script>
 </head>
@@ -85,11 +98,27 @@ a{color:var(--accent)}
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <span class="badge" id="planDate">Plan date —</span>
-    <span class="badge">Synthetic dataset</span>
+    <span class="badge" id="dsBadge">Sample dataset</span>
     <a class="badge" href="api/openapi.json" target="_blank">API schema</a>
   </div>
 </header>
 <main>
+  <section class="card">
+    <div class="ds">
+      <div class="who">Data source: <b id="dsName">Built-in synthetic dataset</b><div class="note" id="dsMeta"></div></div>
+      <div class="btns">
+        <label class="btn primary" id="upBtn" title="Same layout as the sample workbook">⬆ Upload dataset (.xlsx)<input type="file" id="upFile" accept=".xlsx" hidden></label>
+        <button class="btn" id="dlXlsx">⬇ Download results (Excel)</button>
+        <button class="btn" id="dlBrief">⬇ Assistant brief</button>
+        <a class="btn" href="data/Defence_Depot_Inventory_Synthetic_Dataset.xlsx" download>Sample workbook</a>
+        <button class="btn" id="resetBtn" style="display:none">↺ Back to sample data</button>
+      </div>
+    </div>
+    <div class="prog" id="prog"><div class="bar"><i id="progBar"></i></div><div class="msg"><span id="progMsg"></span><span id="progTime"></span></div></div>
+    <div class="err" id="upErr"></div>
+    <p class="hint">Uploaded files are processed entirely in your browser with the same Python models (Pyodide); nothing is sent to a server. Needs the 5 sheets of the sample workbook: Item_Master, Depot_Master, Monthly_Inventory (≥ 24 months), Procurement_Transactions, Latest_Stock_Snapshot. First run downloads ~40 MB of Python libraries; 300 series take about 1–3 minutes on a laptop.</p>
+  </section>
+
   <section class="tiles" id="tiles"></section>
 
   <section class="grid2">
@@ -139,6 +168,7 @@ a{color:var(--accent)}
   <section class="card">
     <h2>Assistant</h2>
     <p class="chatcta" id="chatNote">Ask questions in plain language, e.g. “Which critical items at Northern Depot will stock out this month?” or “What should Western Depot order in December?”. Use the chat bubble at the bottom-right.</p>
+    <p class="chatcta" id="briefNote">The assistant reads the built-in dataset. To ask about <b>your uploaded data</b>, click <b>Assistant brief</b> above, then attach that file in the chat (paperclip icon) and ask your question.</p>
   </section>
 
   <section class="card">
@@ -163,11 +193,47 @@ const cr = n => n==null ? "—" : "₹" + (n>=1e7 ? (n/1e7).toLocaleString("en-I
 const st = s => `<span class="st"><i style="background:${STATUS[s].c}"></i>${s}</span>`;
 let DATA, sel=null, sortKey=null, sortDir=1;
 
-fetch("data/results.json").then(r=>r.json()).then(d=>{DATA=d; init();}).catch(e=>{
-  document.querySelector("main").innerHTML='<div class="card">Could not load data: '+e+'</div>';
-});
+let SOURCE = {kind:"sample", name:"Built-in synthetic dataset"}, XLSX_OUT = null, SAMPLE = null;
+const LS_KEY = "depotPlanner.upload.v1";
+
+async function loadSample(){
+  if(!SAMPLE){ const r = await fetch("data/results.json"); SAMPLE = await r.json(); }
+  return SAMPLE;
+}
+(async function start(){
+  setupOnce();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch(e) {}
+  try {
+    if(saved && saved.results){ DATA = saved.results; SOURCE = saved.source; }
+    else DATA = await loadSample();
+    init();
+  } catch(e){
+    document.getElementById("tiles").innerHTML = '<div class="card">Could not load data: '+e+'</div>';
+  }
+})();
+
+function setupOnce(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");accTab(b.dataset.t);});
+  ["fDepot","fCrit","fCat","fStatus","fSearch"].forEach(id=>document.getElementById(id).addEventListener("input",renderTable));
+  document.getElementById("upFile").addEventListener("change", e=>{ const f=e.target.files[0]; e.target.value=""; if(f) runUpload(f); });
+  document.getElementById("resetBtn").onclick = async ()=>{ try{localStorage.removeItem(LS_KEY);}catch(e){} XLSX_OUT=null; SOURCE={kind:"sample", name:"Built-in synthetic dataset"}; DATA = await loadSample(); init(); };
+  document.getElementById("dlXlsx").onclick = downloadResults;
+  document.getElementById("dlBrief").onclick = downloadBrief;
+  setupChat();
+}
+
+function setOptions(id, first, opts){
+  const el = document.getElementById(id); el.innerHTML = `<option value="">${first}</option>` + opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");
+}
 
 function init(){
+  sel = null; sortKey = null;
+  document.getElementById("dsName").textContent = SOURCE.name;
+  document.getElementById("dsMeta").textContent = (SOURCE.kind==="upload" ? `Processed in your browser ${SOURCE.at} · ` : "") + `${DATA.kpis.series} item-depot series · history ${DATA.kpis.history} · plan date ${DATA.kpis.plan_date}` + ((DATA.kpis.skipped||[]).length ? ` · ${DATA.kpis.skipped.length} skipped` : "");
+  document.getElementById("dsBadge").textContent = SOURCE.kind==="upload" ? "Uploaded dataset" : "Sample dataset";
+  document.getElementById("resetBtn").style.display = SOURCE.kind==="upload" ? "" : "none";
+  document.getElementById("briefNote").style.display = SOURCE.kind==="upload" ? "" : "none";
   const k = DATA.kpis;
   document.getElementById("planDate").textContent = "Plan date " + k.plan_date + " · history " + k.history;
   const sc = k.status_counts, urgent = (sc["STOCKOUT NOW"]||0)+(sc["STOCKOUT ≤30 DAYS"]||0);
@@ -177,32 +243,33 @@ function init(){
     ["Stockout ≤30 days", fmt(sc["STOCKOUT ≤30 DAYS"]||0), "expedite / transfer"],
     ["Orders due in 30 days", cr(k.orders_next_30d_value_inr), "value of POs to raise"],
     ["Forecast MAE", k.accuracy.MAE, `${k.accuracy.improvement_vs_baseline_pct}% better than 3-month moving avg`],
-    ["Stockout months (backtest)", k.backtest.policy_stockout_rate_ctrl_pct+"%", `vs ${k.backtest.actual_stockout_rate_ctrl_pct}% historical, controllable months`],
+    ["Stockout months (backtest)", k.backtest.policy_stockout_rate_ctrl_pct!=null ? k.backtest.policy_stockout_rate_ctrl_pct+"%" : "—", k.backtest.actual_stockout_rate_ctrl_pct!=null ? `vs ${k.backtest.actual_stockout_rate_ctrl_pct}% historical, controllable months` : "not enough history"],
   ];
   document.getElementById("tiles").innerHTML = tiles.map(t=>`<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="n">${t[2]}</div></div>`).join("");
 
-  const max = Math.max(...Object.values(sc));
+  const max = Math.max(1, ...Object.values(sc));
   document.getElementById("statusBars").innerHTML = ORDER.filter(s=>sc[s]!=null||s==="OK").map(s=>{
     const v = sc[s]||0; return `<div class="row"><div>${st(s)}</div><div class="track"><div class="fill" style="width:${v/max*100}%;background:${STATUS[s].c}"></div></div><div style="text-align:right;font-variant-numeric:tabular-nums">${v}</div></div>`;}).join("");
 
   document.getElementById("accSub").textContent = `6-month out-of-sample test (${DATA.test_months[0]} to ${DATA.test_months.at(-1)}). MAE ${k.accuracy.MAE}, RMSE ${k.accuracy.RMSE}, MAPE ${k.accuracy.MAPE}%`;
-  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");accTab(b.dataset.t);});
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x.dataset.t==="model"));
   accTab("model");
 
   document.getElementById("assume").innerHTML = k.assumptions.map(a=>`<li>${a}</li>`).join("") + `<li>Dataset is fully synthetic; results illustrate the method, not real depot behaviour.</li>`;
 
-  const dsel = document.getElementById("fDepot");
-  DATA.depots.forEach(d=>dsel.insertAdjacentHTML("beforeend",`<option value="${d.Depot_ID}">${d.Depot_ID} · ${d.Depot_Name}</option>`));
-  [...new Set(DATA.items.map(i=>i.Category))].forEach(c=>document.getElementById("fCat").insertAdjacentHTML("beforeend",`<option>${c}</option>`));
-  ORDER.forEach(s=>document.getElementById("fStatus").insertAdjacentHTML("beforeend",`<option>${s}</option>`));
-  ["fDepot","fCrit","fCat","fStatus","fSearch"].forEach(id=>document.getElementById(id).addEventListener("input",renderTable));
+  const depMap = {}; DATA.plan.forEach(r=>depMap[r.Depot_ID]=r.Depot_Name);
+  setOptions("fDepot","All depots", Object.keys(depMap).sort().map(d=>[d, `${d} · ${depMap[d]}`]));
+  setOptions("fCrit","All criticality", [...new Set(DATA.plan.map(r=>r.Criticality))].sort((a,b)=>["Critical","High","Medium","Low"].indexOf(a)-["Critical","High","Medium","Low"].indexOf(b)).map(c=>[c,c]));
+  setOptions("fCat","All categories", [...new Set(DATA.plan.map(r=>r.Category))].sort().map(c=>[c,c]));
+  setOptions("fStatus","All statuses", ORDER.filter(s=>sc[s]).map(s=>[s,s]));
+  document.getElementById("fSearch").value = "";
   renderTable();
   showDetail(DATA.plan[0].Item_ID, DATA.plan[0].Depot_ID);
-  setupChat();
 }
 
 function accTab(t){
   const k = DATA.kpis, el = document.getElementById("accBody");
+  if(t==="bt" && k.backtest.policy_stockout_rate_pct==null){ el.innerHTML = '<p class="note">Not enough history for a backtest.</p>'; return; }
   if(t==="model"){
     el.innerHTML = `<table><thead><tr><th>Selected model</th><th class="num">Series</th><th class="num">Test MAE</th><th class="num">Test MAPE %</th></tr></thead><tbody>${
       k.accuracy_by_model.sort((a,b)=>b.series-a.series).map(r=>`<tr><td>${r.Model}</td><td class="num">${r.series}</td><td class="num">${r.MAE}</td><td class="num">${r.MAPE}</td></tr>`).join("")}</tbody></table>`;
@@ -295,6 +362,109 @@ function drawChart(s){
 }
 function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<1.5?1:f<3?2:f<7?5:10)*p;}
 window.addEventListener("resize",()=>{ if(sel) drawChart(DATA.series.find(r=>r.item===sel[0]&&r.depot===sel[1])); });
+
+/* ---------- Upload: run the Python engine in the browser (Pyodide web workers) ---------- */
+let BUSY = false;
+function prog(pct, msg){ const p=document.getElementById("prog"); p.style.display="block"; document.getElementById("progBar").style.width=pct+"%"; if(msg) document.getElementById("progMsg").textContent=msg; }
+function showErr(m){ const e=document.getElementById("upErr"); e.style.display=m?"block":"none"; e.textContent=m?("Could not process the file: "+m):""; }
+function callWorker(w, msg, transfer, onProgress){
+  return new Promise((resolve, reject)=>{
+    w.onmessage = e => { const d=e.data; if(d.type==="progress"){ onProgress && onProgress(d.done); return; } if(d.type==="error") reject(new Error(d.message)); else resolve(d); };
+    w.onerror = e => reject(new Error(e.message || "The browser worker crashed (possibly out of memory)."));
+    w.postMessage(msg, transfer || []);
+  });
+}
+async function runUpload(file){
+  if(BUSY) return; BUSY = true; showErr("");
+  const btns = ["dlXlsx","dlBrief","resetBtn"].map(id=>document.getElementById(id));
+  btns.forEach(b=>b.disabled=true); document.getElementById("upBtn").style.opacity=.5;
+  const t0 = performance.now();
+  const timer = setInterval(()=>{ document.getElementById("progTime").textContent = Math.round((performance.now()-t0)/1000)+" s"; }, 1000);
+  const cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory || 8;
+  const n = Math.max(1, Math.min(4, cores - 1, mem <= 4 ? 2 : 4));
+  const base = new URL("./", location.href).href;
+  const workers = Array.from({length:n}, ()=>new Worker("worker.js"));
+  try {
+    if(!/\.xlsx$/i.test(file.name)) throw new Error("Please upload an .xlsx Excel workbook.");
+    prog(3, `Loading the Python engine in your browser (${n} parallel worker${n>1?"s":""}; first run downloads ~40 MB)…`);
+    let ready = 0;
+    await Promise.all(workers.map((w,i)=>callWorker(w, {type:"init", role: i===0?"main":"forecast", base}).then(()=>{ ready++; prog(3+ready/n*17); })));
+    prog(22, `Reading ${file.name}…`);
+    const buf = await file.arrayBuffer();
+    const parsed = (await callWorker(workers[0], {type:"parse", buffer: buf}, [buf])).data;
+    const total = parsed.keys.length;
+    const queue = parsed.keys.map((k,i)=>({key:k.join("|"), y: parsed.ys[i]}));
+    const fres = {}; let done = 0;
+    prog(25, `Forecasting ${total} item-depot series (${parsed.items} items × ${parsed.depots} depots, ${parsed.months} months)…`);
+    const tick = d => { done += d; prog(25 + done/total*65, `Fitting models: ${done} / ${total} series`); };
+    await Promise.all(workers.map(async w=>{
+      while(queue.length){
+        const jobs = queue.splice(0, 4);
+        const res = await callWorker(w, {type:"forecast", jobs}, null, tick);
+        res.results.forEach(x=>fres[x.key]=x.r);
+      }
+    }));
+    prog(92, "Building reorder plan, procurement timeline and backtest…");
+    const out = await callWorker(workers[0], {type:"assemble", fres});
+    const results = JSON.parse(out.json);
+    XLSX_OUT = new Blob([out.xlsx], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    SOURCE = {kind:"upload", name:file.name, at:new Date().toLocaleString("en-IN",{dateStyle:"medium", timeStyle:"short"})};
+    DATA = results;
+    try { localStorage.setItem(LS_KEY, JSON.stringify({source:SOURCE, results})); } catch(e) { /* too large or storage blocked: keep in memory only */ }
+    init();
+    prog(100, `Done: ${total} series processed in ${Math.round((performance.now()-t0)/1000)} s. Dashboard updated.`);
+    setTimeout(()=>{ document.getElementById("prog").style.display="none"; }, 6000);
+  } catch(e){
+    document.getElementById("prog").style.display="none";
+    showErr(e.message || String(e));
+  } finally {
+    workers.forEach(w=>w.terminate()); clearInterval(timer); BUSY = false;
+    btns.forEach(b=>b.disabled=false); document.getElementById("upBtn").style.opacity=1;
+  }
+}
+
+function saveBlob(blob, name){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const stem = () => SOURCE.kind==="upload" ? SOURCE.name.replace(/\.xlsx$/i,"") : "sample";
+async function downloadResults(){
+  if(SOURCE.kind==="upload"){
+    if(XLSX_OUT) return saveBlob(XLSX_OUT, `${stem()}_procurement_plan.xlsx`);
+    showErr("The Excel export is only kept until the page is closed. Upload the workbook again to download it."); return;
+  }
+  saveBlob(await (await fetch("data/results.xlsx")).blob(), "sample_procurement_plan.xlsx");
+}
+
+function downloadBrief(){
+  const k = DATA.kpis, L = [];
+  const row = a => "| " + a.map(v => v==null ? "" : String(v).replace(/\|/g,"/")).join(" | ") + " |";
+  const table = (head, rows) => { L.push(row(head)); L.push(row(head.map(()=>"---"))); rows.forEach(r=>L.push(row(r))); L.push(""); };
+  L.push("# ASSISTANT BRIEF: Defence depot procurement plan", "",
+    "Answer questions about this dataset using ONLY the tables below (do not call the DepotPlanner tools for it).", "",
+    `- Dataset: ${SOURCE.name}${SOURCE.kind==="upload" ? " (uploaded, processed "+SOURCE.at+")" : ""}`,
+    `- Plan date: ${k.plan_date}; history ${k.history}; ${k.series} item-depot series (${k.items} items x ${k.depots} depots)`,
+    `- Forecast accuracy (6-month out-of-sample test): MAE ${k.accuracy.MAE} units/month vs ${k.accuracy.Baseline_MAE} for a 3-month moving average (${k.accuracy.improvement_vs_baseline_pct}% better); MAPE ${k.accuracy.MAPE}%`,
+    `- Orders due in the next 30 days: INR ${fmt(k.orders_next_30d_value_inr)}; orders over 12 months: ${k.orders_12m_count} worth INR ${fmt(k.orders_12m_value_inr)}`,
+    `- Current inventory value: INR ${fmt(k.current_inventory_value_inr)}`,
+    k.backtest.policy_stockout_rate_ctrl_pct!=null ? `- Backtest (${k.backtest.window}): stockout months ${k.backtest.actual_stockout_rate_ctrl_pct}% historical vs ${k.backtest.policy_stockout_rate_ctrl_pct}% with the policy (controllable months)` : "- Backtest: not enough history",
+    "- Status meanings (most urgent first): STOCKOUT NOW, STOCKOUT ≤30 DAYS, STOCKOUT BEFORE LT (runs out before a normal order can arrive), ORDER NOW (within 7 days), ORDER ≤30 DAYS, PLAN 31–90 DAYS, OK", "");
+  L.push("## Status counts by depot");
+  const deps = [...new Set(DATA.plan.map(r=>r.Depot_ID))].sort(), sts = ORDER.filter(s=>k.status_counts[s]);
+  table(["Depot", ...sts], deps.map(d=>[d+" "+(DATA.plan.find(r=>r.Depot_ID===d).Depot_Name), ...sts.map(s=>DATA.plan.filter(r=>r.Depot_ID===d&&r.status===s).length)]));
+  L.push("## Selected forecasting models");
+  table(["Model","Series","Test MAE","Test MAPE %"], k.accuracy_by_model.map(r=>[r.Model, r.series, r.MAE, r.MAPE]));
+  L.push("## Reorder plan: every item-depot line, most urgent first");
+  table(["Item","Name","Depot","Crit","Status","Stock","Backorder","Next 3M fcst","Safety stock","Reorder pt","Stockout date","Order by","Order qty","Order value INR","Arrives","Shortfall before arrival","Model","Test MAE"],
+    DATA.plan.map(r=>[r.Item_ID,r.Item_Name,r.Depot_ID,r.Criticality,r.status,r.Current_Stock,r.Backorder,r.Next_3M_Forecast,r.safety_stock,r.reorder_point,r.projected_stockout_date,r.order_by_date,r.recommended_order_qty,Math.round(r.recommended_order_value_inr||0),r.expected_arrival_date,r.expected_shortfall_before_arrival,r.Model,r.Test_MAE]));
+  L.push("## Monthly forecast (units) for the next 6 months");
+  table(["Item","Depot", ...DATA.fc_months.slice(0,6)], DATA.series.map(s=>[s.item, s.depot, ...s.forecast.slice(0,6)]));
+  L.push("## Planned purchase orders by month and depot (count / qty / value INR)");
+  const agg = {}; DATA.series.forEach(s=>s.orders.forEach(o=>{ const key=o.order_date.slice(0,7)+"|"+s.depot; const a=agg[key]||(agg[key]=[0,0,0]); a[0]++; a[1]+=o.qty; a[2]+=o.value_inr; }));
+  table(["Month","Depot","Orders","Qty","Value INR"], Object.keys(agg).sort().map(x=>{ const [m,d]=x.split("|"); const a=agg[x]; return [m,d,a[0],a[1],Math.round(a[2])]; }));
+  L.push("## Method", ...k.assumptions.map(a=>"- "+a), "- Models compared per series: Moving Average (3, 6), AR(1), AR(2), MA(1), ARMA(1,1), ARIMA(0,1,1), ARIMA(1,1,1), SARIMA(1,0,0)(1,0,0,12), SARIMA(0,0,1)(0,1,0,12); best by rolling-origin validation MAE.");
+  saveBlob(new Blob([L.join("\n")], {type:"text/markdown"}), `${stem()}_assistant_brief.md`);
+}
 
 function setupChat(){
   const c = window.APP_CONFIG||{};

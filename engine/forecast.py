@@ -68,10 +68,15 @@ def _metrics(actual: np.ndarray, pred: np.ndarray) -> dict:
     }
 
 
-def evaluate_series(y: np.ndarray, test_len: int = 6, val_origins=(24, 27), horizon: int = 12) -> dict:
-    """Full pipeline for one series. y = full history (e.g. 36 months)."""
+def evaluate_series(y: np.ndarray, test_len: int = 6, val_origins=None, horizon: int = 12) -> dict:
+    """Full pipeline for one series. y = full history (>= 24 months).
+
+    Validation origins default to 6 and 3 months before the test window (months 24 and 27 for 36 months).
+    """
     n = len(y)
     train_end = n - test_len
+    if val_origins is None:
+        val_origins = (train_end - 6, train_end - 3)
     # 1) model selection by rolling-origin validation inside the training window
     val_scores = {}
     for name, spec in CANDIDATES.items():
@@ -112,6 +117,7 @@ def evaluate_series(y: np.ndarray, test_len: int = 6, val_origins=(24, 27), hori
     else:
         chosen_final = chosen
     return {
+        "history": [float(v) for v in y],
         "model": chosen_final,
         "val_mae": val_scores,
         "test_pred": test_pred.tolist(),

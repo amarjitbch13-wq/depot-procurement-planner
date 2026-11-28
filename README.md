@@ -13,8 +13,16 @@ reorder points and purchase-order timing. A Dify assistant answers questions on 
 6. `.github/workflows/deploy.yml` – on every push (e.g. a new dataset in `data/`) re-runs the models and publishes to GitHub Pages.
 7. `dify/` – assistant instructions and knowledge-base document. `api/main.py` – optional FastAPI server version.
 
-## Update the data
-Replace the Excel file in `data/` (same sheet layout) and commit; the site and API refresh in ~3 minutes.
+## Analyse your own dataset (upload on the website)
+Click **Upload dataset (.xlsx)** on the website. The workbook (same 5 sheets as the sample: Item_Master, Depot_Master,
+Monthly_Inventory with ≥ 24 months, Procurement_Transactions, Latest_Stock_Snapshot) is processed **entirely in the
+browser**: `web/worker.js` loads Python via [Pyodide](https://pyodide.org) and runs the same `engine/pipeline.py`,
+`forecast.py` and `planner.py` in 1–4 parallel web workers. The dashboard switches to the uploaded results,
+**Download results (Excel)** exports the plan, and **Assistant brief** produces a file to attach in the Dify chat so the
+assistant can answer about the uploaded data. Nothing is sent to a server.
+
+## Update the built-in data
+Replace the Excel file in `data/` (same sheet layout) and commit; the site and API refresh in ~4 minutes.
 
 ## Dify assistant
 The Dify agent app *Depot Procurement Planning Assistant* uses the custom tool *DepotPlanner* imported from `/api/openapi.json`. Its public chat is https://udify.app/chat/MzsSVaVzmViut1jN and it is embedded on the website as a chat bubble. To point the site at another Dify app, set the repository variable `DIFY_TOKEN` (Settings → Secrets and variables → Actions → Variables) and re-run the workflow.

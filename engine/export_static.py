@@ -76,6 +76,17 @@ def main():
     os.makedirs(os.path.join(SITE, "data"))
     shutil.copy(os.path.join(ROOT, "web", "index.html"), os.path.join(SITE, "index.html"))
     shutil.copy(RESULTS, os.path.join(SITE, "data", "results.json"))
+    # browser-side engine (Pyodide) for uploaded datasets
+    shutil.copy(os.path.join(ROOT, "web", "worker.js"), os.path.join(SITE, "worker.js"))
+    os.makedirs(os.path.join(SITE, "engine"))
+    for f in ["forecast.py", "planner.py", "pipeline.py"]:
+        shutil.copy(os.path.join(ROOT, "engine", f), os.path.join(SITE, "engine", f))
+    xlsx_out = os.path.join(ROOT, "outputs", "results.xlsx")
+    if os.path.exists(xlsx_out):
+        shutil.copy(xlsx_out, os.path.join(SITE, "data", "results.xlsx"))
+    sample = os.path.join(ROOT, "data", "Defence_Depot_Inventory_Synthetic_Dataset.xlsx")
+    if os.path.exists(sample):
+        shutil.copy(sample, os.path.join(SITE, "data", os.path.basename(sample)))
     cfg = {"difyToken": os.environ.get("DIFY_TOKEN", ""), "difyBase": os.environ.get("DIFY_BASE", "https://udify.app")}
     open(os.path.join(SITE, "config.js"), "w").write("window.APP_CONFIG=" + json.dumps(cfg) + ";")
     open(os.path.join(SITE, ".nojekyll"), "w").write("")
