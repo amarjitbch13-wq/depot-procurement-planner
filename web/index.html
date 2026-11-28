@@ -475,19 +475,38 @@ function setupChat(){
   const note = document.getElementById("chatNote"), bn = document.getElementById("briefNote");
   if(!token){ note.innerHTML = "Assistant not connected yet."; return; }
   if(upload){
-    note.innerHTML = `You are viewing <b>your uploaded dataset</b>, so the chat bubble now opens the <b>Uploaded Data Assistant</b>.`;
-    bn.innerHTML = `<b>How to ask about your data:</b> 1) click <b>Assistant brief</b> above to download the brief file; 2) open the chat bubble (bottom-right) or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the Uploaded Data Assistant full-screen</a>; 3) attach the brief with the paperclip and ask, e.g. “Which critical items are stocked out now?”. Follow-up questions don't need the file again.`;
+    note.innerHTML = `You are viewing <b>your uploaded dataset</b>, so the chat button (bottom-right) now opens the <b>Uploaded Data Assistant</b>.`;
+    bn.innerHTML = `<b>How to ask about your data:</b> 1) click <b>Assistant brief</b> above to download the brief file; 2) open the chat button (bottom-right) or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the Uploaded Data Assistant full-screen</a>; 3) attach the brief with the paperclip and ask, e.g. “Which critical items are stocked out now?”. Follow-up questions don't need the file again.`;
   } else {
-    note.innerHTML = `Ask questions in plain language, e.g. “Which critical items at Northern Depot will stock out this month?” or “What should Western Depot order in December?”. Use the chat bubble at the bottom-right, or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the assistant full-screen</a>.`;
+    note.innerHTML = `Ask questions in plain language, e.g. “Which critical items at Northern Depot will stock out this month?” or “What should Western Depot order in December?”. Use the chat button at the bottom-right, or <a href="${base}/chat/${token}" target="_blank" rel="noopener">open the assistant full-screen</a>.`;
   }
   if(token === CHAT_TOKEN) return;
-  // (re)load the Dify chat bubble for the right assistant
-  ["dify-chatbot-bubble-button","dify-chatbot-bubble-window"].forEach(id=>{ const el=document.getElementById(id); if(el) el.remove(); });
-  if(CHAT_TOKEN){ const old=document.getElementById(CHAT_TOKEN); if(old) old.remove(); }
   CHAT_TOKEN = token;
-  window.difyChatbotConfig = { token, baseUrl: base };
-  const sc = document.createElement("script"); sc.src = base + "/embed.min.js?t=" + token; sc.id = token; sc.defer = true; document.body.appendChild(sc);
-  if(!document.getElementById("dify-style")){ const st2 = document.createElement("style"); st2.id="dify-style"; st2.textContent = "#dify-chatbot-bubble-button{background-color:#1b64be!important}#dify-chatbot-bubble-window{width:26rem!important;height:40rem!important}"; document.head.appendChild(st2); }
+  // Own lightweight chat bubble: an iframe of Dify's embeddable chat page, so switching assistants is just a new src.
+  let btn = document.getElementById("chatBtn"), panel = document.getElementById("chatPanel");
+  if(!btn){
+    const st2 = document.createElement("style");
+    st2.textContent = `#chatBtn{position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;border:0;background:#1b64be;color:#fff;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:1000;display:flex;align-items:center;justify-content:center}
+#chatBtn svg{width:26px;height:26px}
+#chatPanel{position:fixed;right:20px;bottom:88px;width:min(26rem,calc(100vw - 40px));height:min(40rem,calc(100vh - 120px));border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.25);z-index:1000;background:var(--surface-1);display:none;flex-direction:column}
+#chatPanel.open{display:flex}
+#chatPanel .hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;font-weight:600;border-bottom:1px solid var(--border)}
+#chatPanel .hd a,#chatPanel .hd button{font-size:12px;background:none;border:0;color:var(--accent);cursor:pointer}
+#chatPanel iframe{flex:1;border:0;width:100%}`;
+    document.head.appendChild(st2);
+    btn = document.createElement("button"); btn.id = "chatBtn"; btn.title = "Open the assistant"; btn.setAttribute("aria-label","Open the assistant");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    panel = document.createElement("div"); panel.id = "chatPanel";
+    panel.innerHTML = '<div class="hd"><span id="chatTitle"></span><span><a id="chatFull" target="_blank" rel="noopener">Full screen ↗</a> <button id="chatClose" aria-label="Close">✕</button></span></div><iframe id="chatFrame" allow="clipboard-write; microphone" title="Assistant"></iframe>';
+    document.body.appendChild(panel); document.body.appendChild(btn);
+    btn.onclick = () => { panel.classList.toggle("open"); const f=document.getElementById("chatFrame"); if(panel.classList.contains("open") && !f.src) f.src = f.dataset.src; };
+    document.getElementById("chatClose").onclick = () => panel.classList.remove("open");
+  }
+  const frame = document.getElementById("chatFrame");
+  frame.dataset.src = `${base}/chatbot/${token}`;
+  if(panel.classList.contains("open")) frame.src = frame.dataset.src; else frame.removeAttribute("src");
+  document.getElementById("chatFull").href = `${base}/chat/${token}`;
+  document.getElementById("chatTitle").textContent = upload ? "Uploaded Data Assistant" : "Procurement Planning Assistant";
 }
 </script>
 </body>
