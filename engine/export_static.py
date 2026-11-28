@@ -31,11 +31,33 @@ ALERT_FIELDS = ["Item_ID", "Item_Name", "Criticality", "Depot_ID", "Current_Stoc
                 "expected_arrival_date", "expected_shortfall_before_arrival"]
 
 
+ALIASES: dict = {}  # canonical path segment -> extra spellings an LLM might send
+
+
 def w(path, obj):
-    full = os.path.join(SITE, path)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, "w") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    """Write JSON at `path`, plus copies under every alias spelling of its path segments."""
+    data = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    variants = [[]]
+    for seg in path.split("/"):
+        stem, ext = (seg[:-5], ".json") if seg.endswith(".json") else (seg, "")
+        opts = [stem] + ALIASES.get(stem, [])
+        variants = [v + [o + ext] for v in variants for o in opts]
+    for v in variants:
+        full = os.path.join(SITE, *v)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as f:
+            f.write(data)
+
+
+def build_aliases(depots_meta):
+    for dp in depots_meta:
+        code, name, region = dp["Depot_ID"], dp["Depot_Name"], dp["Region"]
+        short = name.replace(" Depot", "")
+        ALIASES[code] = sorted({f"{code} {short}", short, name, region, code.lower()} - {code})
+    ALIASES["ALL"] = ["all", "All"]
+    for c in ["critical", "high", "medium"]:
+        ALIASES[c] = [c.capitalize(), c.upper()]
+    ALIASES["all"] = ["All", "ALL"]
 
 
 def main():
@@ -44,6 +66,9 @@ def main():
     pidx = {(r["Item_ID"], r["Depot_ID"]): r for r in plan}
     sidx = {(s["item"], s["depot"]): s for s in d["series"]}
     depots = [dp["Depot_ID"] for dp in d["depots"]]
+    build_aliases(d["depots"])
+    for it_meta in d["items"]:
+        ALIASES[it_meta["Item_ID"]] = [it_meta["Item_Name"], it_meta["Item_ID"].lower()]
     pd_ = k["plan_date"]
 
     if os.path.exists(SITE):
@@ -130,7 +155,7 @@ def main():
             sch["pattern"] = pattern
         return {"name": name, "in": "path", "required": True, "description": desc, "schema": sch}
 
-    depot_p = pp("depot", "Depot: ALL, DPT-01 Northern, DPT-02 Western, DPT-03 Southern, DPT-04 Eastern, DPT-05 Central, DPT-06 Northeastern", dep_enum)
+    depot_p = pp("depot", "Depot code only, exactly one of: ALL, DPT-01, DPT-02, DPT-03, DPT-04, DPT-05, DPT-06 (DPT-01=Northern, DPT-02=Western, DPT-03=Southern, DPT-04=Eastern, DPT-05=Central, DPT-06=Northeastern)", dep_enum)
     ok = {"200": {"description": "JSON"}}
     spec = {
         "openapi": "3.0.3",
@@ -142,12 +167,12 @@ def main():
             "/depot-summary.json": {"get": {"operationId": "getDepotSummary", "summary": "Per-depot status counts, inventory value and first-order value", "responses": ok}},
             "/alerts/{depot}/{criticality}.json": {"get": {
                 "operationId": "getShortageAlerts", "summary": "Stockout/reorder alerts, most urgent first (top 25 + totals)",
-                "parameters": [depot_p, pp("criticality", "all, critical, high or medium", ["all", "critical", "high", "medium"])],
+                "parameters": [depot_p, pp("criticality", "Exactly one of: all, critical, high, medium (lowercase)", ["all", "critical", "high", "medium"])],
                 "responses": ok}},
             "/item/{item_id}/{depot}.json": {"get": {
                 "operationId": "getItemPlan",
                 "summary": "One component: forecast, model, safety stock, reorder point, stockout & order-by dates, order qty, 12-month order timeline. depot=ALL compares all depots",
-                "parameters": [pp("item_id", "Item ID COMP-001..COMP-050 (Item_Name ELE-004/COM-004 etc. maps to COMP-004)", pattern="^COMP-[0-9]{3}$"), depot_p],
+                "parameters": [pp("item_id", "Item code COMP-001 to COMP-050 only (Item_Name COM-004 means COMP-004)", pattern="^COMP-[0-9]{3}$"), depot_p],
                 "responses": ok}},
             "/procurement/{depot}/{month}.json": {"get": {
                 "operationId": "getProcurementPlan", "summary": "Purchase orders to raise in a planning month, with totals",
