@@ -29,8 +29,8 @@ jobs:
         run: python engine/run_pipeline.py data/Defence_Depot_Inventory_Synthetic_Dataset.xlsx
       - name: Build website + static JSON API
         env:
-          DIFY_TOKEN: ${{ vars.DIFY_TOKEN }}
-          DIFY_BASE: ${{ vars.DIFY_BASE }}
+          DIFY_TOKEN: ${{ vars.DIFY_TOKEN || 'MzsSVaVzmViut1jN' }}
+          DIFY_BASE: ${{ vars.DIFY_BASE || 'https://udify.app' }}
         run: |
           OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
           OWNER_LC=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')

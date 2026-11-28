@@ -299,7 +299,9 @@ window.addEventListener("resize",()=>{ if(sel) drawChart(DATA.series.find(r=>r.i
 function setupChat(){
   const c = window.APP_CONFIG||{};
   if(!c.difyToken){ document.getElementById("chatNote").innerHTML += " <em>(Assistant not connected yet.)</em>"; return; }
-  window.difyChatbotConfig = { token: c.difyToken, baseUrl: c.difyBase || "https://udify.app" };
+  const base = c.difyBase || "https://udify.app";
+  document.getElementById("chatNote").innerHTML += ` Or <a href="${base}/chat/${c.difyToken}" target="_blank" rel="noopener">open the assistant full-screen</a>.`;
+  window.difyChatbotConfig = { token: c.difyToken, baseUrl: base };
   const sc = document.createElement("script"); sc.src = (c.difyBase||"https://udify.app") + "/embed.min.js"; sc.id = c.difyToken; sc.defer = true; document.body.appendChild(sc);
   const st2 = document.createElement("style"); st2.textContent = "#dify-chatbot-bubble-button{background-color:#1b64be!important}#dify-chatbot-bubble-window{width:26rem!important;height:40rem!important}"; document.head.appendChild(st2);
 }

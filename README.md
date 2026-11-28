@@ -16,5 +16,7 @@ reorder points and purchase-order timing. A Dify assistant answers questions on 
 ## Update the data
 Replace the Excel file in `data/` (same sheet layout) and commit; the site and API refresh in ~3 minutes.
 
-## Connect the Dify chatbot to the website
-Repository Settings → Secrets and variables → Actions → Variables: set `DIFY_TOKEN` (from Dify → Publish → Embed) and re-run the workflow.
+## Dify assistant
+The Dify agent app *Depot Procurement Planning Assistant* uses the custom tool *DepotPlanner* imported from `/api/openapi.json`. Its public chat is https://udify.app/chat/MzsSVaVzmViut1jN and it is embedded on the website as a chat bubble. To point the site at another Dify app, set the repository variable `DIFY_TOKEN` (Settings → Secrets and variables → Actions → Variables) and re-run the workflow.
+
+Live site: https://amarjitbch13-wq.github.io/depot-procurement-planner/
