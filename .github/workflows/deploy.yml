@@ -1,0 +1,59 @@
+name: Forecast & deploy website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install pandas numpy openpyxl statsmodels
+      - name: Run forecasting + procurement planning on the dataset
+        run: python engine/run_pipeline.py data/Defence_Depot_Inventory_Synthetic_Dataset.xlsx
+      - name: Build website + static JSON API
+        env:
+          DIFY_TOKEN: ${{ vars.DIFY_TOKEN }}
+          DIFY_BASE: ${{ vars.DIFY_BASE }}
+        run: |
+          OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          OWNER_LC=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          python engine/export_static.py site "https://${OWNER_LC}.github.io/${REPO}"
+      - name: Smoke test outputs
+        run: |
+          python - <<'PY'
+          import json
+          k = json.load(open("site/api/summary.json"))
+          assert k["series"] > 0, "no series"
+          assert json.load(open("site/api/openapi.json"))["paths"]
+          print("OK", k["series"], "series; MAE", k["accuracy"]["MAE"], "; statuses", k["status_counts"])
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defence Depot Procurement Planner</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f6f7f9; --surface-1:#ffffff; --border:#e3e5e8; --grid:#eceef1;
+  --text-primary:#191919; --text-secondary:#666666; --accent:#1b64be;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --band:rgba(244,114,48,.16);
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --neutral:#9aa3ad;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --bg:#111214; --surface-1:#191919; --border:#2e3034; --grid:#26282b;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --accent:#6aabf1;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --band:rgba(231,102,36,.22);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text-primary)}
+header{padding:18px 28px;border-bottom:1px solid var(--border);background:var(--surface-1);display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--text-secondary);font-size:13px}
+.badge{font-size:12px;color:var(--text-secondary);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+main{max-width:1320px;margin:0 auto;padding:20px 28px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+main>*,.grid2>*{min-width:0}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.card h2{margin:0 0 2px;font-size:15px;font-weight:650}
+.card .sub{margin:0 0 12px;color:var(--text-secondary);font-size:12.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--text-secondary)}
+.tile .v{font-size:24px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .n{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+select,input{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--text-secondary);border-bottom:1px solid var(--border);padding:7px 8px;position:sticky;top:0;background:var(--surface-1);cursor:pointer;white-space:nowrap}
+td{border-bottom:1px solid var(--grid);padding:6px 8px;white-space:nowrap}
+td.num,th.num{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--grid)}
+tbody tr.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.scroll{max-height:430px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:550}
+.st i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.st b{font-size:11px}
+.bars .row{display:grid;grid-template-columns:150px 1fr 44px;align-items:center;gap:10px;margin:7px 0;font-size:12.5px}
+.bars .track{height:14px;background:var(--grid);border-radius:4px;overflow:hidden}
+.bars .fill{height:100%;border-radius:0 4px 4px 0}
+.detail-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0 6px}
+.detail-k div{border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.detail-k span{display:block;font-size:11.5px;color:var(--text-secondary)}
+.detail-k strong{font-size:15px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);margin:4px 0 6px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.chart{position:relative}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;display:none;z-index:5}
+.tip .t{font-weight:650;margin-bottom:3px}
+.tip .r{display:flex;gap:8px;justify-content:space-between}
+.tip .r i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+svg text{fill:var(--text-secondary);font-size:11px}
+.note{font-size:12px;color:var(--text-secondary)}
+ul.as{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-secondary)}
+.chatcta{font-size:12.5px;color:var(--text-secondary)}
+a{color:var(--accent)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{font:inherit;font-size:12.5px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:5px 10px;cursor:pointer}
+.tabs button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Predictive Inventory Shortage Detection &amp; Procurement Planning</h1>
+    <p>50 components × 6 defence depots · best-fit forecast per item-depot (Moving Average / AR / MA / ARMA / ARIMA / SARIMA) · reorder-point procurement timeline</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="badge" id="planDate">Plan date —</span>
+    <span class="badge">Synthetic dataset</span>
+    <a class="badge" href="api/openapi.json" target="_blank">API schema</a>
+  </div>
+</header>
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Procurement status — all item-depot lines</h2>
+      <p class="sub">Urgency from projected stockout date vs. supplier lead time</p>
+      <div class="bars" id="statusBars"></div>
+    </div>
+    <div class="card">
+      <h2>Forecast accuracy &amp; policy backtest</h2>
+      <p class="sub" id="accSub"></p>
+      <div class="tabs"><button class="on" data-t="model">By model</button><button data-t="profile">By demand profile</button><button data-t="bt">Backtest</button></div>
+      <div id="accBody"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Shortage alerts &amp; reorder plan</h2>
+    <p class="sub">Click a row to see its forecast and order timeline. Sorted by urgency, then criticality.</p>
+    <div class="filters">
+      <select id="fDepot"><option value="">All depots</option></select>
+      <select id="fCrit"><option value="">All criticality</option><option>Critical</option><option>High</option><option>Medium</option></select>
+      <select id="fCat"><option value="">All categories</option></select>
+      <select id="fStatus"><option value="">All statuses</option></select>
+      <input id="fSearch" placeholder="Search item (e.g. COMP-004, HYD)" size="26">
+      <span class="note" id="rowCount" style="align-self:center"></span>
+    </div>
+    <div class="scroll"><table id="planTable"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card" id="detail">
+    <h2 id="dTitle">Item detail</h2>
+    <p class="sub" id="dSub"></p>
+    <div class="detail-k" id="dKpis"></div>
+    <div class="legend">
+      <span><i style="background:var(--series-1)"></i>Actual demand</span>
+      <span><i style="background:var(--series-3)"></i>Out-of-sample test forecast</span>
+      <span><i style="background:var(--series-2)"></i>12-month forecast</span>
+      <span><i style="background:var(--band);height:10px"></i>90% interval</span>
+    </div>
+    <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+    <h2 style="margin-top:14px">Procurement timeline (next 12 months)</h2>
+    <p class="sub">Orders placed when inventory position reaches the reorder point; quantity brings stock up to lead-time + 30-day cover + safety stock</p>
+    <div class="scroll" style="max-height:260px"><table id="ordTable"><thead><tr><th>Order date</th><th>Expected arrival</th><th class="num">Qty</th><th class="num">Value (₹)</th><th class="num">Inventory position at order</th><th class="num">Reorder point</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Assistant</h2>
+    <p class="chatcta" id="chatNote">Ask questions in plain language, e.g. “Which critical items at Northern Depot will stock out this month?” or “What should Western Depot order in December?”. Use the chat bubble at the bottom-right.</p>
+  </section>
+
+  <section class="card">
+    <h2>Method &amp; assumptions</h2>
+    <ul class="as" id="assume"></ul>
+  </section>
+</main>
+
+<script>
+const STATUS = {
+  "STOCKOUT NOW":      {c:"var(--critical)", icon:"■"},
+  "STOCKOUT ≤30 DAYS": {c:"var(--serious)",  icon:"▲"},
+  "STOCKOUT BEFORE LT":{c:"var(--warning)",  icon:"▲"},
+  "ORDER NOW":         {c:"var(--series-1)", icon:"●"},
+  "ORDER ≤30 DAYS":    {c:"var(--series-1)", icon:"○"},
+  "PLAN 31–90 DAYS":   {c:"var(--neutral)",  icon:"○"},
+  "OK":                {c:"var(--good)",     icon:"✓"},
+};
+const ORDER = Object.keys(STATUS);
+const fmt = n => n==null ? "—" : Number(n).toLocaleString("en-IN",{maximumFractionDigits:0});
+const cr = n => n==null ? "—" : "₹" + (n>=1e7 ? (n/1e7).toLocaleString("en-IN",{maximumFractionDigits:2})+" Cr" : (n/1e5).toLocaleString("en-IN",{maximumFractionDigits:1})+" L");
+const st = s => `<span class="st"><i style="background:${STATUS[s].c}"></i>${s}</span>`;
+let DATA, sel=null, sortKey=null, sortDir=1;
+
+fetch("data/results.json").then(r=>r.json()).then(d=>{DATA=d; init();}).catch(e=>{
+  document.querySelector("main").innerHTML='<div class="card">Could not load data: '+e+'</div>';
+});
+
+function init(){
+  const k = DATA.kpis;
+  document.getElementById("planDate").textContent = "Plan date " + k.plan_date + " · history " + k.history;
+  const sc = k.status_counts, urgent = (sc["STOCKOUT NOW"]||0)+(sc["STOCKOUT ≤30 DAYS"]||0);
+  const tiles = [
+    ["Item-depot lines", fmt(k.series), `${k.items} items × ${k.depots} depots`],
+    ["Stocked out now", fmt(sc["STOCKOUT NOW"]||0), "zero stock or backordered"],
+    ["Stockout ≤30 days", fmt(sc["STOCKOUT ≤30 DAYS"]||0), "expedite / transfer"],
+    ["Orders due in 30 days", cr(k.orders_next_30d_value_inr), "value of POs to raise"],
+    ["Forecast MAE", k.accuracy.MAE, `${k.accuracy.improvement_vs_baseline_pct}% better than 3-month moving avg`],
+    ["Stockout months (backtest)", k.backtest.policy_stockout_rate_ctrl_pct+"%", `vs ${k.backtest.actual_stockout_rate_ctrl_pct}% historical, controllable months`],
+  ];
+  document.getElementById("tiles").innerHTML = tiles.map(t=>`<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="n">${t[2]}</div></div>`).join("");
+
+  const max = Math.max(...Object.values(sc));
+  document.getElementById("statusBars").innerHTML = ORDER.filter(s=>sc[s]!=null||s==="OK").map(s=>{
+    const v = sc[s]||0; return `<div class="row"><div>${st(s)}</div><div class="track"><div class="fill" style="width:${v/max*100}%;background:${STATUS[s].c}"></div></div><div style="text-align:right;font-variant-numeric:tabular-nums">${v}</div></div>`;}).join("");
+
+  document.getElementById("accSub").textContent = `6-month out-of-sample test (${DATA.test_months[0]} to ${DATA.test_months.at(-1)}). MAE ${k.accuracy.MAE}, RMSE ${k.accuracy.RMSE}, MAPE ${k.accuracy.MAPE}%`;
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");accTab(b.dataset.t);});
+  accTab("model");
+
+  document.getElementById("assume").innerHTML = k.assumptions.map(a=>`<li>${a}</li>`).join("") + `<li>Dataset is fully synthetic; results illustrate the method, not real depot behaviour.</li>`;
+
+  const dsel = document.getElementById("fDepot");
+  DATA.depots.forEach(d=>dsel.insertAdjacentHTML("beforeend",`<option value="${d.Depot_ID}">${d.Depot_ID} · ${d.Depot_Name}</option>`));
+  [...new Set(DATA.items.map(i=>i.Category))].forEach(c=>document.getElementById("fCat").insertAdjacentHTML("beforeend",`<option>${c}</option>`));
+  ORDER.forEach(s=>document.getElementById("fStatus").insertAdjacentHTML("beforeend",`<option>${s}</option>`));
+  ["fDepot","fCrit","fCat","fStatus","fSearch"].forEach(id=>document.getElementById(id).addEventListener("input",renderTable));
+  renderTable();
+  showDetail(DATA.plan[0].Item_ID, DATA.plan[0].Depot_ID);
+  setupChat();
+}
+
+function accTab(t){
+  const k = DATA.kpis, el = document.getElementById("accBody");
+  if(t==="model"){
+    el.innerHTML = `<table><thead><tr><th>Selected model</th><th class="num">Series</th><th class="num">Test MAE</th><th class="num">Test MAPE %</th></tr></thead><tbody>${
+      k.accuracy_by_model.sort((a,b)=>b.series-a.series).map(r=>`<tr><td>${r.Model}</td><td class="num">${r.series}</td><td class="num">${r.MAE}</td><td class="num">${r.MAPE}</td></tr>`).join("")}</tbody></table>`;
+  } else if(t==="profile"){
+    el.innerHTML = `<table><thead><tr><th>Demand profile</th><th class="num">Model MAE</th><th class="num">Baseline MAE</th><th class="num">Model MAPE %</th></tr></thead><tbody>${
+      k.accuracy_by_profile.map(r=>`<tr><td>${r.Demand_Profile}</td><td class="num">${r.MAE}</td><td class="num">${r.Baseline_MAE}</td><td class="num">${r.MAPE}</td></tr>`).join("")}</tbody></table>
+      <p class="note">Baseline = 3-month moving average. Seasonal items gain most: SARIMA captures the Jan–Mar peak.</p>`;
+  } else {
+    const b = k.backtest;
+    el.innerHTML = `<table><thead><tr><th>Window ${b.window}</th><th class="num">Policy</th><th class="num">Historical</th></tr></thead><tbody>
+      <tr><td>Stockout months – controllable months</td><td class="num">${b.policy_stockout_rate_ctrl_pct}%</td><td class="num">${b.actual_stockout_rate_ctrl_pct}%</td></tr>
+      <tr><td>Stockout months – all 6 months</td><td class="num">${b.policy_stockout_rate_pct}%</td><td class="num">${b.actual_stockout_rate_pct}%</td></tr>
+      ${b.by_criticality.map(r=>`<tr><td>&nbsp;&nbsp;${r.Criticality} items (controllable)</td><td class="num">${r.policy_stockout_rate_ctrl_pct}%</td><td class="num">${r.actual_stockout_rate_ctrl_pct}%</td></tr>`).join("")}
+      <tr><td>Average on-hand inventory value</td><td class="num">${cr(b.policy_avg_inventory_value_inr)}</td><td class="num">${cr(b.actual_avg_inventory_value_inr)}</td></tr>
+      </tbody></table><p class="note">${b.controllable_window_note}. Fewer stockouts are bought with higher stock: the historical depots ran very lean.</p>`;
+  }
+}
+
+const COLS = [
+  ["status","Status",r=>st(r.status)],["Item_ID","Item",r=>`${r.Item_ID} <span class="note">${r.Item_Name}</span>`],["Depot_ID","Depot",r=>r.Depot_ID],
+  ["Criticality","Crit.",r=>r.Criticality],["Current_Stock","Stock",r=>fmt(r.Current_Stock),1],["Backorder","Backorder",r=>fmt(r.Backorder),1],
+  ["Next_3M_Forecast","3-mo fcst",r=>fmt(r.Next_3M_Forecast),1],["reorder_point","ROP",r=>fmt(r.reorder_point),1],["safety_stock","Safety stock",r=>fmt(r.safety_stock),1],
+  ["projected_stockout_date","Stockout",r=>r.projected_stockout_date||"—"],["order_by_date","Order by",r=>r.order_by_date||"—"],
+  ["recommended_order_qty","Order qty",r=>fmt(r.recommended_order_qty),1],["recommended_order_value_inr","Value",r=>cr(r.recommended_order_value_inr),1],["Model","Model",r=>r.Model],
+];
+function renderTable(){
+  const dep=fDepot.value, cri=fCrit.value, cat=fCat.value, sts=fStatus.value, q=fSearch.value.trim().toUpperCase();
+  let rows = DATA.plan.filter(r=>(!dep||r.Depot_ID===dep)&&(!cri||r.Criticality===cri)&&(!cat||r.Category===cat)&&(!sts||r.status===sts)&&(!q||(r.Item_ID+" "+r.Item_Name).toUpperCase().includes(q)));
+  if(sortKey) rows = [...rows].sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (x>y?1:x<y?-1:0)*sortDir;});
+  const t = document.getElementById("planTable");
+  t.tHead.innerHTML = "<tr>"+COLS.map(c=>`<th class="${c[3]?"num":""}" data-k="${c[0]}">${c[1]}${sortKey===c[0]?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
+  t.tHead.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; sortDir = sortKey===k ? -sortDir : 1; sortKey=k; renderTable();});
+  t.tBodies[0].innerHTML = rows.map(r=>`<tr data-i="${r.Item_ID}" data-d="${r.Depot_ID}" class="${sel&&sel[0]===r.Item_ID&&sel[1]===r.Depot_ID?"sel":""}">`+COLS.map(c=>`<td class="${c[3]?"num":""}">${c[2](r)}</td>`).join("")+"</tr>").join("");
+  t.tBodies[0].querySelectorAll("tr").forEach(tr=>tr.onclick=()=>{showDetail(tr.dataset.i,tr.dataset.d); document.getElementById("detail").scrollIntoView({behavior:"smooth"});});
+  document.getElementById("rowCount").textContent = rows.length + " lines";
+}
+
+function showDetail(item, depot){
+  sel=[item,depot];
+  document.querySelectorAll("#planTable tbody tr").forEach(tr=>tr.classList.toggle("sel",tr.dataset.i===item&&tr.dataset.d===depot));
+  const p = DATA.plan.find(r=>r.Item_ID===item&&r.Depot_ID===depot);
+  const s = DATA.series.find(r=>r.item===item&&r.depot===depot);
+  document.getElementById("dTitle").innerHTML = `${p.Item_ID} · ${p.Item_Name} at ${p.Depot_Name} &nbsp;${st(p.status)}`;
+  document.getElementById("dSub").textContent = `${p.Category} · ${p.Criticality} criticality (${Math.round(p.service_level*100)}% service level) · ${p.Demand_Profile} · supplier ${p.Supplier} · model ${p.Model} (test MAE ${p.Test_MAE}, baseline ${p.Baseline_MAE}) · ${p.action}`;
+  const k = [["Current stock",fmt(p.Current_Stock)],["Backorder",fmt(p.Backorder)],["Open orders",fmt(p.open_order_qty)],["Lead time",p.lead_time_days+" d ±"+p.lead_time_std_days],
+    ["Safety stock",fmt(p.safety_stock)],["Reorder point",fmt(p.reorder_point)],["Projected stockout",p.projected_stockout_date||"none in 12 m"],["Order by",p.order_by_date||"—"],
+    ["Order qty",fmt(p.recommended_order_qty)],["Order value",cr(p.recommended_order_value_inr)],["Arrives",p.expected_arrival_date||"—"],["Shortfall before arrival",fmt(p.expected_shortfall_before_arrival)]];
+  document.getElementById("dKpis").innerHTML = k.map(x=>`<div><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join("");
+  drawChart(s);
+  document.querySelector("#ordTable tbody").innerHTML = s.orders.map(o=>`<tr><td>${o.order_date}</td><td>${o.arrival_date}</td><td class="num">${fmt(o.qty)}</td><td class="num">${fmt(o.value_inr)}</td><td class="num">${fmt(o.ip_at_order)}</td><td class="num">${fmt(o.rop_at_order)}</td></tr>`).join("") || '<tr><td colspan="6">No orders needed in the next 12 months</td></tr>';
+}
+
+function drawChart(s){
+  const el = document.getElementById("chart"), W = el.clientWidth || 900, H = 300, m={l:44,r:16,t:12,b:28};
+  const months = [...DATA.hist_months, ...DATA.fc_months], n = months.length, nh = DATA.hist_months.length, nt = s.test_pred.length;
+  const ymax = Math.max(...s.history, ...s.upper90, ...s.test_pred) * 1.08;
+  const x = i => m.l + i*(W-m.l-m.r)/(n-1), y = v => H-m.b - v/ymax*(H-m.t-m.b);
+  const line = (arr, off) => arr.map((v,i)=>`${i?"L":"M"}${x(i+off).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const ticks = 5, step = niceStep(ymax/ticks);
+  let g = "";
+  for(let v=0; v<=ymax; v+=step) g += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  months.forEach((mo,i)=>{ if(mo.endsWith("-01")||i===0) g += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${mo.endsWith("-01")?mo.slice(0,4):mo}</text>`; });
+  const band = s.upper90.map((v,i)=>`${i?"L":"M"}${x(nh-1+i+1).toFixed(1)},${y(v).toFixed(1)}`).join("") + s.lower90.slice().reverse().map((v,i)=>`L${x(nh+s.lower90.length-1-i).toFixed(1)},${y(v).toFixed(1)}`).join("")+"Z";
+  const fcLine = `M${x(nh-1)},${y(s.history.at(-1))}` + s.forecast.map((v,i)=>`L${x(nh+i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  el.innerHTML = `<div class="tip" id="tip"></div><svg width="${W}" height="${H}" role="img" aria-label="Demand history and forecast">
+    ${g}
+    <line x1="${x(nh-0.5)}" x2="${x(nh-0.5)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--border)" stroke-dasharray="3 3"/>
+    <text x="${x(nh-0.5)+4}" y="${m.t+10}">forecast →</text>
+    <path d="${band}" fill="var(--band)"/>
+    <path d="${line(s.history,0)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${line(s.test_pred,nh-nt)}" fill="none" stroke="var(--series-3)" stroke-width="2" stroke-dasharray="5 3"/>
+    <path d="${fcLine}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round"/>
+    <line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="var(--text-secondary)" stroke-width="1" style="display:none"/>
+    <rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}" fill="transparent" id="hit"/>
+  </svg>`;
+  const tip = el.querySelector("#tip"), xh = el.querySelector("#xh");
+  el.querySelector("#hit").onmousemove = ev => {
+    const r = el.getBoundingClientRect(), px = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n-1, Math.round((px-m.l)/((W-m.l-m.r)/(n-1)))));
+    xh.setAttribute("x1",x(i)); xh.setAttribute("x2",x(i)); xh.style.display="";
+    let rows = "";
+    if(i<nh) rows += `<div class="r"><span><i style="background:var(--series-1)"></i>Actual</span><b>${s.history[i]}</b></div>`;
+    if(i>=nh-nt && i<nh) rows += `<div class="r"><span><i style="background:var(--series-3)"></i>Test forecast</span><b>${s.test_pred[i-(nh-nt)]}</b></div>`;
+    if(i>=nh){const j=i-nh; rows += `<div class="r"><span><i style="background:var(--series-2)"></i>Forecast</span><b>${s.forecast[j]}</b></div><div class="r"><span>90% interval</span><b>${s.lower90[j]} – ${s.upper90[j]}</b></div>`;
+      const o = s.orders.filter(o=>o.order_date.slice(0,7)===months[i]); if(o.length) rows += `<div class="r"><span>Orders placed</span><b>${o.map(z=>z.qty).join(", ")}</b></div>`;}
+    tip.innerHTML = `<div class="t">${months[i]}</div>${rows}`; tip.style.display="block";
+    tip.style.left = Math.min(px+14, W-190)+"px"; tip.style.top = "20px";
+  };
+  el.querySelector("#hit").onmouseleave = () => {tip.style.display="none"; xh.style.display="none";};
+}
+function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<1.5?1:f<3?2:f<7?5:10)*p;}
+window.addEventListener("resize",()=>{ if(sel) drawChart(DATA.series.find(r=>r.item===sel[0]&&r.depot===sel[1])); });
+
+function setupChat(){
+  const c = window.APP_CONFIG||{};
+  if(!c.difyToken){ document.getElementById("chatNote").innerHTML += " <em>(Assistant not connected yet.)</em>"; return; }
+  window.difyChatbotConfig = { token: c.difyToken, baseUrl: c.difyBase || "https://udify.app" };
+  const sc = document.createElement("script"); sc.src = (c.difyBase||"https://udify.app") + "/embed.min.js"; sc.id = c.difyToken; sc.defer = true; document.body.appendChild(sc);
+  const st2 = document.createElement("style"); st2.textContent = "#dify-chatbot-bubble-button{background-color:#1b64be!important}#dify-chatbot-bubble-window{width:26rem!important;height:40rem!important}"; document.head.appendChild(st2);
+}
+</script>
+</body>
+</html>
