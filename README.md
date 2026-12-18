@@ -24,6 +24,21 @@ the website's chat bubble switches to that assistant: attach the brief with the 
 (`dify/uploaded_data_assistant.yml`, importable via Dify → Import DSL) reads the file with a Document Extractor, keeps it
 in a conversation variable for follow-up questions, and answers only from it. Nothing is sent to a server.
 
+## Daily shortage alert agent
+`engine/daily_alert.py` + `.github/workflows/daily-alert.yml` run every morning at 07:47 IST. The agent reads the
+plan the website is serving, decides what needs attention today (stockouts expected in the next 7 days, purchase
+orders due this week, lines already out of stock, planned orders past their order-by date) and posts it as a GitHub
+issue labelled `daily-alert` (GitHub emails the repository owner), closing the previous day's issue. It uses no AI
+model and no Dify credits. The website shows the same alert in the **Today's alerts** panel, computed in the browser,
+so it also works for uploaded datasets.
+
+Optional extra channels (add as repository secrets under Settings → Secrets and variables → Actions):
+- Email (e.g. Gmail with an app password): `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO` (comma-separated)
+- Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+
+Run it by hand: Actions → Daily shortage alert → Run workflow, or locally
+`python engine/daily_alert.py outputs/results.json --date 2026-12-18`.
+
 ## Update the built-in data
 Replace the Excel file in `data/` (same sheet layout) and commit; the site and API refresh in ~4 minutes.
 

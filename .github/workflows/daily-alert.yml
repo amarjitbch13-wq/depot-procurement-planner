@@ -1,0 +1,54 @@
+name: Daily shortage alert
+
+# Runs every morning at 07:47 IST (02:17 UTC). Posts today's alert as a GitHub issue
+# (GitHub emails the repository owner) and closes the previous day's alert issue.
+# Optional: add repository secrets for email (SMTP_USER, SMTP_PASSWORD, ALERT_EMAIL_TO)
+# or Telegram (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) and the alert is also sent there.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - engine/daily_alert.py
+      - .github/workflows/daily-alert.yml
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build today's alert from the live plan
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          SITE="https://$(echo "$OWNER" | tr '[:upper:]' '[:lower:]').github.io/${REPO}/"
+          # Use the results the website is serving; fall back to the copy in the repository.
+          if curl -fsSL "${SITE}data/results.json" -o results.json; then echo "Using live results"; else cp outputs/results.json results.json; echo "Using repository results"; fi
+          python engine/daily_alert.py results.json --out alert_out --site "$SITE" --deliver
+      - name: Post the alert as a GitHub issue (and close yesterday's)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create daily-alert --color D93F0B --description "Daily shortage alert" --force >/dev/null
+          for n in $(gh issue list --label daily-alert --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Superseded by today's alert." >/dev/null
+          done
+          gh issue create --title "$(cat alert_out/title.txt)" --body-file alert_out/alert.md --label daily-alert

@@ -87,6 +87,13 @@ a{color:var(--accent)}
 .prog .msg{font-size:12.5px;color:var(--text-secondary);margin-top:6px;display:flex;justify-content:space-between;gap:10px}
 .err{display:none;margin-top:10px;padding:9px 12px;border-radius:8px;border:1px solid var(--critical);color:var(--text-primary);font-size:13px}
 .hint{font-size:12px;color:var(--text-secondary);margin-top:8px}
+.alert{border-left:4px solid var(--neutral)}
+.alert.red{border-left-color:var(--critical)} .alert.amber{border-left-color:var(--warning)} .alert.green{border-left-color:var(--good)}
+.alert h2{display:flex;align-items:center;gap:8px}
+.alert .facts{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;margin:6px 0 10px}
+.alert .facts b{font-size:18px;display:block;font-variant-numeric:tabular-nums}
+.alert ul{margin:4px 0 0;padding-left:18px;font-size:13px}
+.alert li{margin:2px 0}
 </style>
 <script src="config.js"></script>
 </head>
@@ -117,6 +124,14 @@ a{color:var(--accent)}
     <div class="prog" id="prog"><div class="bar"><i id="progBar"></i></div><div class="msg"><span id="progMsg"></span><span id="progTime"></span></div></div>
     <div class="err" id="upErr"></div>
     <p class="hint">Uploaded files are processed entirely in your browser with the same Python models (Pyodide); nothing is sent to a server. Needs the 5 sheets of the sample workbook: Item_Master, Depot_Master, Monthly_Inventory (≥ 24 months), Procurement_Transactions, Latest_Stock_Snapshot. First run downloads ~40 MB of Python libraries; 300 series take about 1–3 minutes on a laptop.</p>
+  </section>
+
+  <section class="card alert" id="alertCard">
+    <h2 id="alertTitle">Today's alerts</h2>
+    <p class="sub" id="alertSub"></p>
+    <div class="facts" id="alertFacts"></div>
+    <ul id="alertList"></ul>
+    <p class="note" id="alertNote" style="margin:8px 0 0"></p>
   </section>
 
   <section class="tiles" id="tiles"></section>
@@ -266,6 +281,7 @@ function init(){
   document.getElementById("fSearch").value = "";
   renderTable();
   showDetail(DATA.plan[0].Item_ID, DATA.plan[0].Depot_ID);
+  renderAlert();
 }
 
 function accTab(t){
@@ -363,6 +379,39 @@ function drawChart(s){
 }
 function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<1.5?1:f<3?2:f<7?5:10)*p;}
 window.addEventListener("resize",()=>{ if(sel) drawChart(DATA.series.find(r=>r.item===sel[0]&&r.depot===sel[1])); });
+
+/* ---------- Daily shortage alert (same rules as engine/daily_alert.py) ---------- */
+function renderAlert(){
+  const CR = {Critical:0, High:1, Medium:2, Low:3}, days = 7;
+  const now = new Date(), iso = x => new Date(x.getTime() - x.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const today = iso(now), horizon = iso(new Date(now.getTime() + days*86400000));
+  const planDate = DATA.kpis.plan_date, age = Math.round((new Date(today) - new Date(planDate))/86400000);
+  const up = DATA.plan.filter(r=>r.projected_stockout_date && r.projected_stockout_date>=today && r.projected_stockout_date<=horizon)
+    .sort((a,b)=>(CR[a.Criticality]??9)-(CR[b.Criticality]??9) || a.projected_stockout_date.localeCompare(b.projected_stockout_date));
+  const outBy = DATA.plan.filter(r=>r.projected_stockout_date && r.projected_stockout_date<today);
+  const outCrit = outBy.filter(r=>r.Criticality==="Critical").length;
+  let due=0, dueVal=0, over=0, overVal=0;
+  DATA.series.forEach(s=>s.orders.forEach(o=>{ if(o.order_date>=today && o.order_date<=horizon){due++; dueVal+=o.value_inr;} else if(o.order_date<today){over++; overVal+=o.value_inr;} }));
+  const nCrit = up.filter(r=>r.Criticality==="Critical").length;
+  const level = (nCrit || outCrit) ? "red" : (up.length || due) ? "amber" : "green";
+  const card = document.getElementById("alertCard"); card.className = "card alert " + level;
+  document.getElementById("alertTitle").innerHTML = `${{red:"🔴",amber:"🟠",green:"🟢"}[level]} Today's alerts · ${new Date(today).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}`;
+  document.getElementById("alertSub").textContent = age>0
+    ? `Projected from the plan dated ${planDate} (${age} days ago), assuming nothing has been received since. Upload newer data to refresh.`
+    : (age<0 ? `Plan date ${planDate} is in the future; showing the next ${days} days from today.` : `Plan date is today.`);
+  document.getElementById("alertFacts").innerHTML = [
+    [up.length + (nCrit?` (${nCrit} critical)`:""), `stockouts in next ${days} days`],
+    [due + " · " + cr(dueVal), "orders due this week"],
+    [outBy.length + ` (${outCrit} critical)`, "out of stock by today if nothing received"],
+    [over + " · " + cr(overVal), "planned orders past order-by date"],
+  ].map(f=>`<div><b>${f[0]}</b>${f[1]}</div>`).join("");
+  document.getElementById("alertList").innerHTML = up.slice(0,8).map(r=>
+    `<li><a href="#detail" data-i="${r.Item_ID}" data-d="${r.Depot_ID}">${r.Item_ID} ${r.Item_Name} @ ${r.Depot_ID} ${r.Depot_Name}</a> runs out <b>${r.projected_stockout_date}</b> · ${r.Criticality} · order ${fmt(r.recommended_order_qty)} units (${cr(r.recommended_order_value_inr)})</li>`).join("")
+    + (up.length>8 ? `<li>… ${up.length-8} more</li>` : "") + (up.length ? "" : "<li>No new stockouts expected in the next 7 days.</li>");
+  document.querySelectorAll("#alertList a").forEach(a=>a.onclick=e=>{ e.preventDefault(); showDetail(a.dataset.i, a.dataset.d); document.getElementById("detail").scrollIntoView({behavior:"smooth"}); });
+  document.getElementById("alertNote").innerHTML = SOURCE.kind==="upload" ? "Calculated for your uploaded dataset." :
+    `The same alert is posted every morning at 07:47 IST as a <a href="https://github.com/amarjitbch13-wq/depot-procurement-planner/issues?q=label%3Adaily-alert" target="_blank" rel="noopener">GitHub issue</a> (GitHub emails it to the repository owner).`;
+}
 
 /* ---------- Upload: run the Python engine in the browser (Pyodide web workers) ---------- */
 let BUSY = false;
