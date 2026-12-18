@@ -7,10 +7,9 @@ writing an alert and delivering it. No AI model and no Dify credits are used.
 Usage:
   python engine/daily_alert.py RESULTS_JSON_PATH_OR_URL [--date YYYY-MM-DD] [--days 7] [--out DIR] [--site URL]
 
-Outputs in --out: alert.md (GitHub issue body), alert.html (email), alert.txt (Telegram), alert.json.
-Optional delivery (only when the environment variables are set):
-  Email:    SMTP_USER, SMTP_PASSWORD, ALERT_EMAIL_TO [, SMTP_HOST=smtp.gmail.com, SMTP_PORT=465]
-  Telegram: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+Outputs in --out: alert.html (email body), alert.txt (plain-text email part), alert.md, alert.json.
+Delivery is by email only (with --deliver), using these environment variables:
+  SMTP_USER, SMTP_PASSWORD, ALERT_EMAIL_TO [, SMTP_HOST=smtp.gmail.com, SMTP_PORT=465]
 """
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ import json
 import os
 import smtplib
 import sys
-import urllib.parse
 import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -203,17 +201,6 @@ def send_email(a: dict, site: str) -> str:
     return f"email: sent to {to}"
 
 
-def send_telegram(a: dict, site: str) -> str:
-    tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if not (tok and chat):
-        return "telegram: skipped (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set)"
-    data = urllib.parse.urlencode({"chat_id": chat, "text": to_text(a, site)[:4000],
-                                   "disable_web_page_preview": "true"}).encode()
-    with urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=30) as r:
-        ok = json.load(r).get("ok")
-    return f"telegram: {'sent' if ok else 'failed'}"
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("results")
@@ -221,7 +208,7 @@ def main():
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--out", default="alert_out")
     ap.add_argument("--site", default="")
-    ap.add_argument("--deliver", action="store_true", help="send email/Telegram if configured")
+    ap.add_argument("--deliver", action="store_true", help="send the alert by email (needs SMTP_* / ALERT_EMAIL_TO)")
     args = ap.parse_args()
 
     a = build_alert(load_results(args.results), dt.date.fromisoformat(args.date), args.days)
@@ -234,11 +221,12 @@ def main():
             f.write(content)
     print(headline(a))
     if args.deliver:
-        for fn in (send_email, send_telegram):
-            try:
-                print(fn(a, args.site))
-            except Exception as e:  # delivery problems must not fail the whole job
-                print(f"{fn.__name__}: FAILED {e}", file=sys.stderr)
+        try:
+            result = send_email(a, args.site)
+        except Exception as e:
+            print(f"::error::Email could not be sent: {e}")
+            sys.exit(1)
+        print(result if "skipped" not in result else f"::warning::{result}")
 
 
 if __name__ == "__main__":

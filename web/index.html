@@ -410,7 +410,7 @@ function renderAlert(){
     + (up.length>8 ? `<li>… ${up.length-8} more</li>` : "") + (up.length ? "" : "<li>No new stockouts expected in the next 7 days.</li>");
   document.querySelectorAll("#alertList a").forEach(a=>a.onclick=e=>{ e.preventDefault(); showDetail(a.dataset.i, a.dataset.d); document.getElementById("detail").scrollIntoView({behavior:"smooth"}); });
   document.getElementById("alertNote").innerHTML = SOURCE.kind==="upload" ? "Calculated for your uploaded dataset." :
-    `The same alert is posted every morning at 07:47 IST as a <a href="https://github.com/amarjitbch13-wq/depot-procurement-planner/issues?q=label%3Adaily-alert" target="_blank" rel="noopener">GitHub issue</a> (GitHub emails it to the repository owner).`;
+    "The same alert is emailed every morning at 07:47 IST by the daily alert agent.";
 }
 
 /* ---------- Upload: run the Python engine in the browser (Pyodide web workers) ---------- */
